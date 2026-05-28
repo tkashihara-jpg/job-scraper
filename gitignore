@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pyo
+downloads/
+debug_*.html
+*.csv
+.env

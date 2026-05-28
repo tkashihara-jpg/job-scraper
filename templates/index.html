@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>求人スクレイパー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e0e;
+    --surface: #161616;
+    --border: #2a2a2a;
+    --border-bright: #3d3d3d;
+    --accent: #00e5a0;
+    --accent-dim: #00a872;
+    --accent-glow: rgba(0,229,160,0.15);
+    --text: #e8e8e8;
+    --text-dim: #888;
+    --text-muted: #555;
+    --red: #ff4d4d;
+    --yellow: #ffd166;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Noto Sans JP', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── ヘッダー ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .logo-mark {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    flex-shrink: 0;
+  }
+  header h1 {
+    font-family: var(--mono);
+    font-size: 1rem;
+    letter-spacing: .1em;
+    color: var(--text);
+  }
+  header h1 span { color: var(--accent); }
+  .header-sub {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: .7rem;
+    color: var(--text-muted);
+    letter-spacing: .08em;
+  }
+
+  /* ── レイアウト ── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 0;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 24px;
+    align-items: start;
+  }
+
+  /* ── パネル共通 ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: .7rem;
+    letter-spacing: .12em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .panel-header::before {
+    content: '';
+    display: block;
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+  .panel-body { padding: 24px 20px; }
+
+  /* ── フォーム ── */
+  .form-group { margin-bottom: 24px; }
+  label {
+    display: block;
+    font-family: var(--mono);
+    font-size: .68rem;
+    letter-spacing: .1em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: .9rem;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  input[type="number"] { width: 100px; }
+
+  .row { display: flex; gap: 20px; align-items: flex-start; }
+  .row .form-group { flex: 1; }
+
+  /* サイトチェックボックス */
+  .site-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .site-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    user-select: none;
+  }
+  .site-item:hover { border-color: var(--border-bright); background: rgba(255,255,255,.02); }
+  .site-item.checked { border-color: var(--accent); background: var(--accent-glow); }
+  .site-item input[type="checkbox"] { display: none; }
+  .check-box {
+    width: 16px; height: 16px;
+    border: 1px solid var(--border-bright);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: background .15s, border-color .15s;
+  }
+  .site-item.checked .check-box {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .check-box svg { display: none; }
+  .site-item.checked .check-box svg { display: block; }
+  .site-name {
+    font-size: .8rem;
+    font-family: var(--mono);
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  /* 実行ボタン */
+  #run-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: var(--mono);
+    font-size: .85rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    margin-top: 8px;
+  }
+  #run-btn:hover:not(:disabled) { background: #00ffb3; }
+  #run-btn:active:not(:disabled) { transform: scale(.98); }
+  #run-btn:disabled {
+    background: var(--border-bright);
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  /* ── 右パネル ── */
+  .right-panel { margin-left: 24px; }
+
+  /* ステータスバー */
+  #status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    font-family: var(--mono);
+    font-size: .75rem;
+    color: var(--text-dim);
+    background: var(--surface);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .status-dot.running {
+    background: var(--yellow);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .status-dot.done { background: var(--accent); }
+  .status-dot.error { background: var(--red); }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .3; }
+  }
+
+  /* ログターミナル */
+  #log-box {
+    background: #080808;
+    border: 1px solid var(--border);
+    height: 320px;
+    overflow-y: auto;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: .72rem;
+    line-height: 1.8;
+    color: #6a6a6a;
+  }
+  #log-box .log-line { color: #888; }
+  #log-box .log-line.info { color: #aaa; }
+  #log-box .log-line.success { color: var(--accent); }
+  #log-box .log-line.warn { color: var(--yellow); }
+  #log-box .log-line.error { color: var(--red); }
+  #log-box .log-line::before {
+    content: '> ';
+    color: var(--text-muted);
+  }
+  .log-empty {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  /* 結果テーブル */
+  #result-panel { margin-top: 16px; }
+  #result-panel .panel-header { justify-content: space-between; }
+  .count-badge {
+    margin-left: auto;
+    background: var(--accent);
+    color: #000;
+    font-family: var(--mono);
+    font-size: .65rem;
+    padding: 2px 8px;
+    font-weight: 700;
+  }
+
+  #download-btn {
+    padding: 8px 20px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: .72rem;
+    letter-spacing: .1em;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+    text-transform: uppercase;
+    text-decoration: none;
+    display: none;
+  }
+  #download-btn:hover { background: var(--accent); color: #000; }
+  #download-btn.visible { display: inline-block; }
+
+  .table-wrap {
+    max-height: 340px;
+    overflow-y: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .78rem;
+  }
+  thead tr {
+    background: #0a0a0a;
+    border-bottom: 1px solid var(--border-bright);
+  }
+  th {
+    font-family: var(--mono);
+    font-size: .65rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding: 10px 16px;
+    text-align: left;
+    font-weight: 400;
+  }
+  td {
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  td a {
+    color: var(--accent-dim);
+    text-decoration: none;
+    font-family: var(--mono);
+    font-size: .7rem;
+  }
+  td a:hover { color: var(--accent); text-decoration: underline; }
+  .source-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    font-family: var(--mono);
+    font-size: .62rem;
+    border: 1px solid var(--border-bright);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  #no-result {
+    padding: 40px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: .75rem;
+    color: var(--text-muted);
+    display: none;
+  }
+  #no-result.visible { display: block; }
+
+  /* スクロールバー */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); }
+
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; }
+    .right-panel { margin-left: 0; margin-top: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark"></div>
+  <h1>JOB<span>_</span>SCRAPER</h1>
+  <span class="header-sub">v2.0 // 求人企業リスト作成</span>
+</header>
+
+<main>
+  <!-- 左パネル: 設定 -->
+  <div class="panel">
+    <div class="panel-header">設定</div>
+    <div class="panel-body">
+
+      <div class="form-group">
+        <label>キーワード</label>
+        <input type="text" id="keyword" placeholder="例: エンジニア、営業..." autocomplete="off">
+      </div>
+
+      <div class="form-group">
+        <label>対象サイト</label>
+        <div class="site-grid">
+          {% for s in sites %}
+          <label class="site-item {% if loop.index <= 2 %}checked{% endif %}" id="site-{{ s.key }}">
+            <input type="checkbox" name="sites" value="{{ s.key }}" {% if loop.index <= 2 %}checked{% endif %}>
+            <div class="check-box">
+              <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                <path d="M1 4L3.5 6.5L9 1" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="site-name">{{ s.label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="form-group">
+          <label>ページ数</label>
+          <input type="number" id="max-pages" value="3" min="1" max="50">
+        </div>
+        <div class="form-group">
+          <label>間隔 (秒)</label>
+          <input type="number" id="delay" value="2.5" min="1" max="10" step="0.5">
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:16px;">
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;text-transform:none;font-size:.82rem;letter-spacing:.02em;">
+          <div id="enrich-box" class="check-box" style="flex-shrink:0;" onclick="toggleEnrich()"></div>
+          <span style="color:var(--text);">企業詳細情報も取得する</span>
+          <span style="color:var(--text-muted);font-size:.68rem;font-family:var(--mono);">公式HP・資本金・電話・住所・事業内容</span>
+        </label>
+        <p style="margin-top:6px;font-size:.68rem;color:var(--text-muted);font-family:var(--mono);padding-left:26px;">
+          ※ 企業1社あたり数秒かかります
+        </p>
+      </div>
+      <button id="run-btn" onclick="startScraping()">▶ 実行</button>
+    </div>
+  </div>
+
+  <!-- 右パネル: ログ＋結果 -->
+  <div class="right-panel">
+    <div id="status-bar">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">待機中</span>
+    </div>
+
+    <div id="log-box">
+      <div class="log-empty">実行すると、ここにログが表示されます。</div>
+    </div>
+
+    <div id="result-panel" class="panel" style="display:none;">
+      <div class="panel-header">
+        結果
+        <span class="count-badge" id="count-badge">0</span>
+        <a id="download-btn" href="#">⬇ CSV ダウンロード</a>
+      </div>
+      <div id="no-result">取得できた企業がありませんでした。</div>
+      <div class="table-wrap">
+        <table id="result-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>企業名</th>
+              <th>掲載サイト</th>
+              <th>URL</th>
+            </tr>
+          </thead>
+          <tbody id="result-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  // チェックボックスのトグル
+  document.querySelectorAll('.site-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const cb = item.querySelector('input[type="checkbox"]');
+      cb.checked = !cb.checked;
+      item.classList.toggle('checked', cb.checked);
+    });
+  });
+
+  let currentJobId = null;
+  let eventSource = null;
+  let enrichEnabled = false;
+
+  function toggleEnrich() {
+    enrichEnabled = !enrichEnabled;
+    const box = document.getElementById('enrich-box');
+    if (enrichEnabled) {
+      box.style.background = 'var(--accent)';
+      box.style.borderColor = 'var(--accent)';
+      box.innerHTML = '<svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="#000" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    } else {
+      box.style.background = '';
+      box.style.borderColor = '';
+      box.innerHTML = '';
+    }
+  }
+
+  function setStatus(state, text) {
+    const dot = document.getElementById('status-dot');
+    dot.className = 'status-dot ' + state;
+    document.getElementById('status-text').textContent = text;
+  }
+
+  function appendLog(message, type = 'info') {
+    const box = document.getElementById('log-box');
+    // 最初の空メッセージを消す
+    const empty = box.querySelector('.log-empty');
+    if (empty) empty.remove();
+
+    const line = document.createElement('div');
+    line.className = 'log-line ' + type;
+    line.textContent = message;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function addRow(idx, company) {
+    const tbody = document.getElementById('result-body');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:var(--text-muted);font-family:var(--mono);font-size:.65rem">${idx}</td>
+      <td>${company.name}</td>
+      <td><span class="source-tag">${company.source}</span></td>
+      <td><a href="${company.url}" target="_blank" rel="noopener">${company.url.length > 45 ? company.url.slice(0,45)+'…' : company.url}</a></td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  async function startScraping() {
+    const keyword = document.getElementById('keyword').value.trim();
+    const sites = [...document.querySelectorAll('input[name="sites"]:checked')].map(e => e.value);
+    const maxPages = parseInt(document.getElementById('max-pages').value) || 3;
+    const delay = parseFloat(document.getElementById('delay').value) || 2.5;
+
+    if (!keyword) { alert('キーワードを入力してください'); return; }
+    if (!sites.length) { alert('サイトを1つ以上選択してください'); return; }
+
+    // UI リセット
+    document.getElementById('run-btn').disabled = true;
+    document.getElementById('log-box').innerHTML = '';
+    document.getElementById('result-body').innerHTML = '';
+    document.getElementById('result-panel').style.display = 'none';
+    document.getElementById('download-btn').classList.remove('visible');
+    document.getElementById('no-result').classList.remove('visible');
+    document.getElementById('count-badge').textContent = '0';
+    if (eventSource) { eventSource.close(); }
+
+    setStatus('running', '実行中...');
+
+    // ジョブ開始
+    const res = await fetch('/api/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyword, sites, max_pages: maxPages, delay, enrich: enrichEnabled }),
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); document.getElementById('run-btn').disabled = false; return; }
+
+    currentJobId = data.job_id;
+
+    // SSE でログ受信
+    eventSource = new EventSource(`/api/stream/${currentJobId}`);
+    eventSource.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'ping') return;
+
+      if (msg.type === 'log') {
+        const text = msg.message;
+        const type = text.includes('[ERROR]') ? 'error'
+                   : text.includes('[WARNING]') ? 'warn'
+                   : text.includes('✅') || text.includes('完了') ? 'success'
+                   : 'info';
+        appendLog(text, type);
+      }
+
+      if (msg.type === 'done') {
+        setStatus('done', `完了 — ${msg.count} 社取得`);
+        appendLog(`✅ 完了: ${msg.count} 社取得しました`, 'success');
+        document.getElementById('run-btn').disabled = false;
+        eventSource.close();
+        loadResults();
+      }
+
+      if (msg.type === 'error') {
+        setStatus('error', 'エラーが発生しました');
+        appendLog(`❌ エラー: ${msg.message}`, 'error');
+        document.getElementById('run-btn').disabled = false;
+        eventSource.close();
+      }
+    };
+  }
+
+  async function loadResults() {
+    const res = await fetch(`/api/results/${currentJobId}`);
+    const data = await res.json();
+    const companies = data.companies || [];
+
+    document.getElementById('result-panel').style.display = 'block';
+    document.getElementById('count-badge').textContent = companies.length;
+
+    if (!companies.length) {
+      document.getElementById('no-result').classList.add('visible');
+      document.getElementById('result-table').style.display = 'none';
+      return;
+    }
+
+    companies.forEach((c, i) => addRow(i + 1, c));
+
+    const dlBtn = document.getElementById('download-btn');
+    dlBtn.href = `/api/download/${currentJobId}`;
+    dlBtn.classList.add('visible');
+  }
+</script>
+</body>
+</html>
